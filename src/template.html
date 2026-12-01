@@ -1,0 +1,889 @@
+<title>CBA3 Judge</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+/* Layout: judge workspace. Header bar, then description pane | editor + console, stacking below 900px. */
+:root {
+  --bg: #eceaeb;
+  --panel: #ffffff;
+  --panel-2: #f6f4f5;
+  --fg: #1e1a1c;
+  --muted: #6d6569;
+  --line: #e0dbde;
+  --accent: #800000;
+  --accent-fg: #ffffff;
+  --code-bg: #fbfafa;
+  --gutter-fg: #a8a0a4;
+  --ok: #138a5b;
+  --ok-bg: #e3f4ec;
+  --warn: #b37400;
+  --bad: #cc3d3d;
+  --bad-bg: #fbe9e9;
+  --sel: rgba(128, 0, 0, .14);
+  --tk-kw: #8a1c7c;
+  --tk-str: #2e7d32;
+  --tk-num: #b35c00;
+  --tk-com: #8c8589;
+  --tk-fn: #1f5fbf;
+  --tk-self: #a33a3a;
+  --tk-bi: #0b7a86;
+  --shadow: 0 8px 30px rgba(30, 20, 25, .18);
+  --f-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-code: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f0d0f; --panel: #1a171a; --panel-2: #221e22; --fg: #ece6e9; --muted: #9c9398; --line: #2f2a2e;
+    --accent: #c8505a; --accent-fg: #ffffff; --code-bg: #161316; --gutter-fg: #5d555a;
+    --ok: #3fcf8e; --ok-bg: #12291f; --warn: #f0b53c; --bad: #ff6b6b; --bad-bg: #2e1517; --sel: rgba(200, 80, 90, .28);
+    --tk-kw: #e48ad6; --tk-str: #a5d88a; --tk-num: #f3a65b; --tk-com: #6f676c; --tk-fn: #7fb2ff; --tk-self: #f08585; --tk-bi: #6fd3dd;
+    --shadow: 0 10px 40px rgba(0, 0, 0, .6);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f0d0f; --panel: #1a171a; --panel-2: #221e22; --fg: #ece6e9; --muted: #9c9398; --line: #2f2a2e;
+  --accent: #c8505a; --accent-fg: #ffffff; --code-bg: #161316; --gutter-fg: #5d555a;
+  --ok: #3fcf8e; --ok-bg: #12291f; --warn: #f0b53c; --bad: #ff6b6b; --bad-bg: #2e1517; --sel: rgba(200, 80, 90, .28);
+  --tk-kw: #e48ad6; --tk-str: #a5d88a; --tk-num: #f3a65b; --tk-com: #6f676c; --tk-fn: #7fb2ff; --tk-self: #f08585; --tk-bi: #6fd3dd;
+  --shadow: 0 10px 40px rgba(0, 0, 0, .6);
+  color-scheme: dark;
+}
+
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--f-ui); font-size: 14px;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, textarea:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code, pre, kbd { font-family: var(--f-code); font-variant-ligatures: none; }
+
+/* ---------- header ---------- */
+.top {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding-block: 8px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.brand { display: flex; align-items: baseline; gap: 8px; font-weight: 700; letter-spacing: -.01em; }
+.brand .mark {
+  font-family: var(--f-code); font-size: 12px; background: var(--accent); color: var(--accent-fg);
+  padding: 3px 7px; border-radius: 5px; letter-spacing: .02em;
+}
+.brand small { font-weight: 500; color: var(--muted); font-size: 12px; }
+.navbtns { display: flex; gap: 4px; align-items: center; }
+.ghost {
+  background: transparent; border: 1px solid transparent; border-radius: 7px; padding: 6px 10px;
+  display: inline-flex; align-items: center; gap: 6px; color: var(--fg);
+}
+.ghost:hover { background: var(--panel-2); }
+.ghost.icon { padding: 6px 8px; }
+.spacer { flex: 1; }
+.actions { display: flex; gap: 8px; align-items: center; }
+.btn {
+  border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 7px 14px;
+  font-weight: 600; display: inline-flex; align-items: center; gap: 7px;
+}
+.btn:hover { background: var(--panel-2); }
+.btn.primary { background: var(--ok); border-color: var(--ok); color: #fff; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn:disabled { opacity: .55; cursor: progress; }
+.progress { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.bar { width: 90px; height: 6px; background: var(--panel-2); border-radius: 99px; overflow: hidden; border: 1px solid var(--line); }
+.bar i { display: block; height: 100%; background: var(--ok); width: 0; transition: width .3s; }
+.pystat { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+.dot.ready { background: var(--ok); }
+
+/* ---------- workspace ---------- */
+.work {
+  flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 8px;
+  padding-bottom: 8px;
+  padding-left: max(8px, env(safe-area-inset-left, 0px));
+  padding-right: max(8px, env(safe-area-inset-right, 0px));
+}
+.pane { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.right { display: grid; grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px; min-height: 0; min-width: 0; }
+.tabs { display: flex; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--line); background: var(--panel-2); align-items: center; flex-wrap: wrap; }
+.tab { background: none; border: 0; padding: 6px 10px; border-radius: 6px; color: var(--muted); font-weight: 500; font-size: 13px; }
+.tab[aria-selected="true"] { color: var(--fg); background: var(--panel); box-shadow: 0 0 0 1px var(--line); }
+.tabs .meta { margin-left: auto; font-size: 12px; color: var(--muted); padding-right: 6px; }
+.scroll { overflow: auto; min-height: 0; flex: 1; }
+
+/* description */
+.desc { padding: 18px 22px 28px; line-height: 1.6; max-width: 72ch; }
+.desc h1 { font-size: 20px; margin: 0 0 10px; text-wrap: balance; letter-spacing: -.01em; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
+.chip { font-size: 12px; padding: 2px 9px; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); }
+.d-Easy { color: var(--ok); } .d-Medium { color: var(--warn); } .d-Hard { color: var(--bad); }
+.chip.solved { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+.rule {
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); background: color-mix(in srgb, var(--accent) 7%, var(--panel));
+  border-radius: 8px; padding: 10px 12px; font-size: 13px; margin: 0 0 14px;
+}
+.rule b { color: var(--accent); }
+.desc p { margin: 0 0 12px; }
+.desc ul { margin: 0 0 12px; padding-left: 20px; }
+.desc code { font-size: .88em; background: var(--panel-2); border: 1px solid var(--line); padding: 1px 5px; border-radius: 4px; }
+.desc .hint { color: var(--muted); font-size: 13px; }
+.desc h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 20px 0 8px; }
+.example { background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; font-size: 12.5px; line-height: 1.55; overflow-x: auto; margin: 0; white-space: pre; }
+.reveal { margin-top: 4px; }
+.solution-code { margin-top: 12px; }
+
+/* editor */
+.edhead { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-bottom: 1px solid var(--line); background: var(--panel-2); font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+.edhead .lang { font-weight: 600; color: var(--fg); padding: 4px 6px; }
+.edhead .ghost { font-size: 12px; padding: 4px 8px; }
+.ed { flex: 1; min-height: 0; display: flex; background: var(--code-bg); position: relative; }
+.gutter {
+  font-family: var(--f-code); font-size: 13px; line-height: 21px; color: var(--gutter-fg); text-align: right;
+  padding: 12px 10px 12px 8px; min-width: 44px; user-select: none; overflow: hidden; border-right: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.gutter .gl > div { height: 21px; }
+.gutter .gl { will-change: transform; }
+.gutter .gl .err { color: var(--bad); font-weight: 700; }
+.codewrap { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+.codewrap pre, .codewrap textarea {
+  position: absolute; inset: 0; margin: 0; border: 0; padding: 12px 14px;
+  font-family: var(--f-code); font-size: 13px; line-height: 21px; tab-size: 4; white-space: pre;
+  letter-spacing: 0; font-variant-ligatures: none;
+}
+.codewrap pre { pointer-events: none; color: var(--fg); overflow: visible; will-change: transform; }
+.codewrap textarea {
+  background: transparent; color: transparent; caret-color: var(--fg); resize: none; outline: none;
+  overflow: auto; width: 100%; height: 100%;
+}
+.codewrap textarea::selection { background: var(--sel); color: transparent; }
+.tk-kw { color: var(--tk-kw); } .tk-str { color: var(--tk-str); } .tk-num { color: var(--tk-num); }
+.tk-com { color: var(--tk-com); font-style: italic; } .tk-fn { color: var(--tk-fn); } .tk-self { color: var(--tk-self); }
+.tk-bi { color: var(--tk-bi); }
+
+/* console */
+.console { padding: 14px 16px 20px; }
+.cases { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.case { border: 1px solid var(--line); background: var(--panel-2); border-radius: 7px; padding: 4px 11px; font-size: 12.5px; display: inline-flex; gap: 6px; align-items: center; }
+.case[aria-selected="true"] { background: var(--panel); border-color: var(--fg); }
+.case .pip { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.case .pip.ok { background: var(--ok); } .case .pip.bad { background: var(--bad); }
+.field { margin-bottom: 10px; }
+.field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.field pre { margin: 0; background: var(--panel-2); border: 1px solid var(--line); border-radius: 7px; padding: 8px 11px; font-size: 12.5px; overflow-x: auto; white-space: pre-wrap; word-break: break-word; }
+.field pre.bad { border-color: color-mix(in srgb, var(--bad) 50%, transparent); }
+.verdict { font-size: 19px; font-weight: 700; margin: 0 0 4px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.verdict.ok { color: var(--ok); } .verdict.bad { color: var(--bad); }
+.verdict small { font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.errbox { background: var(--bad-bg); color: var(--bad); border-radius: 8px; padding: 10px 12px; font-family: var(--f-code); font-size: 12.5px; white-space: pre-wrap; word-break: break-word; margin: 8px 0 12px; }
+.okbox { background: var(--ok-bg); border-radius: 8px; padding: 12px 14px; margin: 8px 0 12px; font-size: 13px; }
+.cmp { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 6px 0 14px; }
+.cmpwrap { overflow-x: auto; }
+.cmp th { text-align: left; font-weight: 600; color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.cmp td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; font-family: var(--f-code); white-space: pre-wrap; word-break: break-word; }
+.cmp td.n { font-family: var(--f-ui); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cmp tr.bad td.out { color: var(--bad); }
+.cmp tr.ok td.out { color: var(--ok); }
+.cmp .mk { font-family: var(--f-ui); font-weight: 700; }
+.cmp tr.ok .mk { color: var(--ok); } .cmp tr.bad .mk { color: var(--bad); }
+.cmp tr.skip td { color: var(--muted); }
+.cmptitle { font-size: 12px; color: var(--muted); margin: 14px 0 0; }
+.empty { color: var(--muted); font-size: 13px; padding: 4px 0; }
+.empty kbd { font-size: 11.5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--panel-2); }
+.spin { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; display: inline-block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* problem list drawer */
+.scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .35); z-index: 20; }
+.drawer {
+  position: fixed; top: 0; bottom: 0; left: 0; width: min(440px, 92vw); background: var(--panel); z-index: 21;
+  box-shadow: var(--shadow); display: flex; flex-direction: column;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+}
+.drawer header { display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px; }
+.drawer header h2 { font-size: 16px; margin: 0; flex: 1; }
+.filters { display: flex; gap: 6px; padding: 0 16px 10px; flex-wrap: wrap; }
+.filter { border: 1px solid var(--line); background: var(--panel-2); border-radius: 99px; padding: 4px 12px; font-size: 12.5px; }
+.filter[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.plist { overflow: auto; flex: 1; padding: 0 8px 16px; }
+.prow {
+  width: 100%; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; text-align: left;
+  border: 0; background: none; padding: 9px 10px; border-radius: 7px;
+}
+.prow:nth-child(odd) { background: var(--panel-2); }
+.prow:hover { outline: 1px solid var(--line); }
+.prow[aria-current="true"] { outline: 1.5px solid var(--accent); }
+.prow .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prow .t small { color: var(--muted); margin-left: 6px; font-size: 11.5px; }
+.prow .d { font-size: 12px; }
+.st { width: 16px; height: 16px; display: inline-grid; place-items: center; color: var(--ok); }
+.st.tried { color: var(--warn); }
+.sec { font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); padding: 12px 10px 6px; }
+
+@media (max-width: 900px) {
+  body { overflow: auto; height: auto; }
+  html { height: auto; }
+  .work { grid-template-columns: minmax(0, 1fr); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .pane.left { max-height: none; }
+  .right { grid-template-rows: auto auto; }
+  .editor-pane { height: 62vh; min-height: 360px; }
+  .console-pane { min-height: 260px; }
+  .brand small, .kbdhint { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .spin { animation-duration: 2s; } .bar i { transition: none; } }
+</style>
+
+<header class="top">
+  <div class="brand"><span class="mark">CBA3</span> Judge <small>CMSC 14100 · classes, objects, recursion</small></div>
+  <div class="navbtns">
+    <button class="ghost" id="openList" title="Problem list">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 4h12M2 8h12M2 12h12"/></svg>
+      Problem List
+    </button>
+    <button class="ghost icon" id="prevBtn" title="Previous problem" aria-label="Previous problem">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 3 5 8l5 5"/></svg>
+    </button>
+    <button class="ghost icon" id="nextBtn" title="Next problem" aria-label="Next problem">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 3 5 5-5 5"/></svg>
+    </button>
+  </div>
+  <div class="spacer"></div>
+  <div class="actions">
+    <button class="btn" id="runBtn" title="Run visible test cases (Ctrl/⌘ + ')">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><path d="M2 1.2v9.6L10.5 6z"/></svg> Run
+    </button>
+    <button class="btn primary" id="submitBtn" title="Submit against all test cases (Ctrl/⌘ + Enter)">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 11V3M4.5 6.5 8 3l3.5 3.5M3 13h10"/></svg> Submit
+    </button>
+  </div>
+  <div class="spacer"></div>
+  <div class="progress" title="Problems accepted"><span id="progText">0/0 solved</span><span class="bar"><i id="progBar"></i></span></div>
+  <span class="pystat"><span class="dot" id="pyDot"></span><span id="pyText">Loading Python…</span></span>
+</header>
+
+<main class="work">
+  <section class="pane left">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tabDesc" aria-selected="true">Description</button>
+      <button class="tab" role="tab" id="tabSol" aria-selected="false">Solution</button>
+    </div>
+    <div class="scroll"><article class="desc" id="desc"></article></div>
+  </section>
+
+  <section class="right">
+    <div class="pane editor-pane">
+      <div class="edhead">
+        <span class="lang">Python 3</span>
+        <span class="kbdhint">Tab indents · ⌘/Ctrl + ' run · ⌘/Ctrl + Enter submit</span>
+        <span class="spacer"></span>
+        <button class="ghost" id="resetBtn" title="Replace your code with the starter code">Reset code</button>
+      </div>
+      <div class="ed">
+        <div class="gutter" id="gutter"></div>
+        <div class="codewrap">
+          <pre id="hl" aria-hidden="true"></pre>
+          <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Code editor"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="pane console-pane">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" id="tabCases" aria-selected="true">Testcase</button>
+        <button class="tab" role="tab" id="tabResult" aria-selected="false">Test Result</button>
+        <span class="meta" id="consoleMeta"></span>
+      </div>
+      <div class="scroll"><div class="console" id="console"></div></div>
+    </div>
+  </section>
+</main>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" hidden aria-label="Problem list">
+  <header>
+    <h2>Problem List</h2>
+    <button class="ghost icon" id="closeList" aria-label="Close problem list">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 3 10 10M13 3 3 13"/></svg>
+    </button>
+  </header>
+  <div class="filters" id="filters">
+    <button class="filter" data-f="All" aria-pressed="true">All</button>
+    <button class="filter" data-f="Classes" aria-pressed="false">Classes</button>
+    <button class="filter" data-f="Recursion" aria-pressed="false">Recursion</button>
+    <button class="filter" data-f="Unsolved" aria-pressed="false">Unsolved</button>
+  </div>
+  <div class="plist" id="plist"></div>
+</aside>
+
+<script type="text/plain" id="harness">
+__buf = []
+
+def print(*args, sep=None, end=None, file=None, flush=False):
+    if sep is None:
+        sep = " "
+    if end is None:
+        end = "\n"
+    __buf.append(sep.join([str(a) for a in args]) + end)
+
+def __j(x):
+    if x is None:
+        return "null"
+    if x is True:
+        return "true"
+    if x is False:
+        return "false"
+    if isinstance(x, int) or isinstance(x, float):
+        return str(x)
+    if isinstance(x, str):
+        out = []
+        for c in x:
+            if c == "\\":
+                out.append("\\\\")
+            elif c == '"':
+                out.append('\\"')
+            elif c == "\n":
+                out.append("\\n")
+            elif c == "\r":
+                out.append("\\r")
+            elif c == "\t":
+                out.append("\\t")
+            elif ord(c) < 32:
+                out.append("\\u%04x" % ord(c))
+            else:
+                out.append(c)
+        return '"' + "".join(out) + '"'
+    return "[" + ",".join([__j(i) for i in x]) + "]"
+
+def __line(e):
+    try:
+        tb = e.__traceback__
+        line = None
+        while tb is not None:
+            if tb.tb_frame.f_code.co_filename == "solution.py":
+                line = tb.tb_lineno
+            tb = tb.tb_next
+        return line
+    except Exception:
+        return None
+
+def __err(e):
+    msg = str(e)
+    return type(e).__name__ + (": " + msg if msg else "")
+
+def __run():
+    ns = {"print": print, "__name__": "solution"}
+    try:
+        exec(compile(__USER, "solution.py", "exec"), ns)
+    except SyntaxError as e:
+        return '{"phase":"compile","err":' + __j("SyntaxError: " + str(e.msg)) + ',"line":' + __j(e.lineno) + ',"stdout":' + __j("".join(__buf)) + '}'
+    except BaseException as e:
+        return '{"phase":"compile","err":' + __j(__err(e)) + ',"line":' + __j(__line(e)) + ',"stdout":' + __j("".join(__buf)) + '}'
+    exec(__SETUP, ns)
+    __REF = {}
+    exec(__SETUP, __REF)
+    rows = []
+    for t in __TESTS:
+        start = len(__buf)
+        want = eval(t[1], __REF)
+        try:
+            got = eval(t[0], ns)
+            rows.append([got == want, repr(got), repr(want), None, "".join(__buf[start:]), None])
+        except BaseException as e:
+            rows.append([False, None, repr(want), __err(e), "".join(__buf[start:]), __line(e)])
+            if __STOP:
+                break
+    return '{"phase":"ok","rows":' + __j(rows) + '}'
+
+RES = __run()
+</script>
+
+<script>
+const PROBLEMS = __PROBLEMS_JSON__;
+const BRYTHON = "https://cdnjs.cloudflare.com/ajax/libs/brython/3.12.4/brython.min.js";
+const TIME_LIMIT = 5000;
+
+/* ---------------- storage (per-viewer convenience only) ---------------- */
+const KEY = "cba3judge:v1";
+let store = { code: {}, status: {}, current: null };
+try { const raw = localStorage.getItem(KEY); if (raw) store = Object.assign(store, JSON.parse(raw)); } catch (e) {}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} }
+
+/* ---------------- python worker ---------------- */
+const WORKER_SRC = `
+importScripts(${JSON.stringify(BRYTHON)});
+self.onmessage = (e) => {
+  const t0 = performance.now();
+  try {
+    const m = __BRYTHON__.runPythonSource(e.data.src, {});
+    postMessage({ id: e.data.id, ok: true, res: String(m.RES), ms: performance.now() - t0 });
+  } catch (err) {
+    let msg = String(err);
+    try { if (err.__class__) msg = err.__class__.__name__ + ": " + err.args; } catch (_) {}
+    postMessage({ id: e.data.id, ok: false, err: msg, ms: performance.now() - t0 });
+  }
+};
+postMessage({ ready: true });
+`;
+let worker = null, workerReady = false, readyWaiters = [], pending = null, jobId = 0;
+const workerURL = URL.createObjectURL(new Blob([WORKER_SRC], { type: "text/javascript" }));
+
+function spawnWorker() {
+  workerReady = false;
+  setPy(false);
+  try { worker = new Worker(workerURL); } catch (e) { setPy(false, "Python unavailable"); return; }
+  worker.onmessage = (e) => {
+    const d = e.data;
+    if (d.ready) { workerReady = true; setPy(true); readyWaiters.splice(0).forEach(f => f()); return; }
+    if (pending && d.id === pending.id) { clearTimeout(pending.timer); const p = pending; pending = null; p.resolve(d); }
+  };
+  const loadTimer = setTimeout(() => { if (!workerReady) failLoad("Python took too long to load. Check your connection and reload the page."); }, 30000);
+  worker.addEventListener("message", (e) => { if (e.data && e.data.ready) clearTimeout(loadTimer); });
+  worker.onerror = (e) => {
+    if (!workerReady) { clearTimeout(loadTimer); failLoad("Python failed to load (" + (e.message || "network error") + "). Check your connection and reload the page."); return; }
+    setPy(false, "Python failed to load");
+    if (pending) { clearTimeout(pending.timer); const p = pending; pending = null; p.resolve({ ok: false, err: "Interpreter error: " + (e.message || "unknown") }); }
+  };
+}
+let loadError = null;
+function failLoad(msg) { loadError = msg; setPy(false, "Python unavailable"); readyWaiters.splice(0).forEach(f => f()); }
+function whenReady() { return workerReady || loadError ? Promise.resolve() : new Promise(r => readyWaiters.push(r)); }
+async function runPython(src) {
+  await whenReady();
+  if (!workerReady) return { ok: false, err: loadError || "Python is not available." };
+  return new Promise(resolve => {
+    const id = ++jobId;
+    pending = { id, resolve, timer: setTimeout(() => {
+      pending = null; worker.terminate(); spawnWorker();
+      resolve({ ok: false, tle: true });
+    }, TIME_LIMIT) };
+    worker.postMessage({ id, src });
+  });
+}
+function setPy(ready, text) {
+  document.getElementById("pyDot").classList.toggle("ready", ready);
+  document.getElementById("pyText").textContent = text || (ready ? "Python ready" : "Loading Python…");
+}
+
+/* ---------------- static checks ---------------- */
+// Replace comments and string literals with blanks, keeping newlines (so line numbers
+// stay right) and keeping the {expressions} inside f-strings, which are real code.
+function stripPy(src) {
+  let out = "", i = 0;
+  const n = src.length;
+  while (i < n) {
+    const c = src[i];
+    if (c === "#") { while (i < n && src[i] !== "\n") i++; continue; }
+    if (/[A-Za-z_]/.test(c)) {
+      let j = i; while (j < n && /\w/.test(src[j])) j++;
+      const word = src.slice(i, j);
+      if ((src[j] === '"' || src[j] === "'") && /^[rRbBuUfF]{1,2}$/.test(word)) { i = readString(j, word.toLowerCase()); continue; }
+      out += word; i = j; continue;
+    }
+    if (c === '"' || c === "'") { i = readString(i, ""); continue; }
+    out += c; i++;
+  }
+  return out;
+
+  function readString(at, prefix) {
+    const q = src.startsWith(src[at].repeat(3), at) ? src[at].repeat(3) : src[at];
+    const raw = prefix.includes("r"), fstr = prefix.includes("f");
+    let k = at + q.length;
+    out += '""';
+    while (k < n) {
+      if (src.startsWith(q, k)) return k + q.length;
+      const ch = src[k];
+      if (ch === "\n") { out += "\n"; if (q.length === 1) return k; k++; continue; }
+      if (ch === "\\" && !raw) { if (src[k + 1] === "\n") out += "\n"; k += 2; continue; }
+      if (fstr && ch === "{") {
+        if (src[k + 1] === "{") { k += 2; continue; }
+        let depth = 1, e = k + 1;
+        while (e < n && depth > 0) { if (src[e] === "{") depth++; else if (src[e] === "}") depth--; if (depth > 0) e++; }
+        out += " " + src.slice(k + 1, e).replace(/[^\n]*?(?=\n|$)/g, m => m) + " ";
+        k = e + 1; continue;
+      }
+      k++;
+    }
+    return k;
+  }
+}
+function loopCheck(code) {
+  const lines = code.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(/\b(for|while)\b/);
+    if (m) return { ok: false, line: i + 1, msg: `Line ${i + 1} uses "${m[1]}". This problem must be solved recursively: no for/while loops and no comprehensions.` };
+  }
+  return { ok: true };
+}
+// A function counts as recursive when its own name appears inside its body
+// (a direct call, or passing itself along, e.g. map(flatten, lst)).
+function selfRefCheck(code) {
+  const lines = code.split("\n");
+  const indentOf = l => l.match(/^[ \t]*/)[0].replace(/\t/g, "    ").length;
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(/^([ \t]*)def\s+([A-Za-z_]\w*)\s*\(/);
+    if (!m) continue;
+    const name = m[2], d = indentOf(lines[i]);
+    const body = [];
+    const header = lines[i].slice(lines[i].indexOf(":", lines[i].indexOf(")")) + 1);
+    if (header.trim()) body.push(header);
+    for (let j = i + 1; j < lines.length; j++) {
+      if (lines[j].trim() === "") continue;
+      if (indentOf(lines[j]) <= d) break;
+      body.push(lines[j]);
+    }
+    if (new RegExp("(^|[^.\\w])" + name + "\\b").test(body.join("\n"))) return { ok: true };
+  }
+  return { ok: false, msg: "No function uses itself in its own body. On CBA3 a solution that isn't recursive gets no credit, even if the output is right." };
+}
+function recursionCheck(src) {
+  const code = stripPy(src);
+  const loop = loopCheck(code);
+  return loop.ok ? selfRefCheck(code) : loop;
+}
+
+/* ---------------- editor ---------------- */
+const ta = document.getElementById("code"), hl = document.getElementById("hl"), gutter = document.getElementById("gutter");
+const KW = new Set("False None True and as assert break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield".split(" "));
+const BI = new Set("print len range str int float list dict set tuple sorted sum min max abs type isinstance enumerate zip append round bool repr super".split(" "));
+function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function highlight(src) {
+  const re = /(#.*$)|([rRbBfF]{0,2}(?:"""[\s\S]*?(?:"""|$(?![\s\S]))|'''[\s\S]*?(?:'''|$(?![\s\S]))|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?))|(\b\d+(?:\.\d+)?\b)|([A-Za-z_]\w*)/gm;
+  let out = "", last = 0, m, prevKw = "";
+  while ((m = re.exec(src))) {
+    out += esc(src.slice(last, m.index));
+    const t = m[0];
+    if (m[1]) out += `<span class="tk-com">${esc(t)}</span>`;
+    else if (m[2]) out += `<span class="tk-str">${esc(t)}</span>`;
+    else if (m[3]) out += `<span class="tk-num">${t}</span>`;
+    else if (m[4]) {
+      if (prevKw === "def" || prevKw === "class") out += `<span class="tk-fn">${t}</span>`;
+      else if (KW.has(t)) out += `<span class="tk-kw">${t}</span>`;
+      else if (t === "self") out += `<span class="tk-self">${t}</span>`;
+      else if (BI.has(t)) out += `<span class="tk-bi">${t}</span>`;
+      else out += t;
+      prevKw = t;
+      last = re.lastIndex; continue;
+    }
+    prevKw = "";
+    last = re.lastIndex;
+  }
+  out += esc(src.slice(last));
+  return out + "\n ";
+}
+let errLine = null;
+function renderEditor() {
+  hl.innerHTML = highlight(ta.value);
+  const n = ta.value.split("\n").length;
+  let g = "";
+  for (let i = 1; i <= n; i++) g += `<div${i === errLine ? ' class="err"' : ""}>${i}</div>`;
+  gutter.innerHTML = `<div class="gl">${g}</div>`;
+  syncScroll();
+}
+function syncScroll() {
+  hl.style.transform = `translate(${-ta.scrollLeft}px, ${-ta.scrollTop}px)`;
+  const inner = gutter.firstElementChild;
+  if (inner) inner.style.transform = `translateY(${-ta.scrollTop}px)`;
+}
+function insert(text) {
+  ta.focus();
+  if (!document.execCommand || !document.execCommand("insertText", false, text)) {
+    const s = ta.selectionStart, e = ta.selectionEnd;
+    ta.value = ta.value.slice(0, s) + text + ta.value.slice(e);
+    ta.selectionStart = ta.selectionEnd = s + text.length;
+  }
+  onEdit();
+}
+function onEdit() {
+  errLine = null;
+  renderEditor();
+  store.code[cur.id] = ta.value; save();
+}
+ta.addEventListener("input", onEdit);
+ta.addEventListener("scroll", syncScroll);
+ta.addEventListener("keydown", (e) => {
+  if (e.isComposing || e.keyCode === 229) return;
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod && e.key === "Enter") { e.preventDefault(); submit(); return; }
+  if (mod && e.key === "'") { e.preventDefault(); run(); return; }
+  const v = ta.value, s = ta.selectionStart, en = ta.selectionEnd;
+  const lineStart = v.lastIndexOf("\n", s - 1) + 1;
+  if (e.key === "Tab") {
+    e.preventDefault();
+    if (s === en && !e.shiftKey) { insert("    "); return; }
+    const blockEnd = v.indexOf("\n", en - (en > s && v[en - 1] === "\n" ? 1 : 0));
+    const end = blockEnd === -1 ? v.length : blockEnd;
+    const lines = v.slice(lineStart, end).split("\n");
+    const changed = lines.map(l => e.shiftKey ? l.replace(/^ {1,4}/, "") : "    " + l).join("\n");
+    const before = v.slice(lineStart, end);
+    ta.setSelectionRange(lineStart, end);
+    insert(changed);
+    if (s === en) { const pos = Math.max(lineStart, s - (before.length - changed.length)); ta.setSelectionRange(pos, pos); }
+    else ta.setSelectionRange(lineStart, lineStart + changed.length);
+    return;
+  }
+  if (e.key === "Enter" && !mod) {
+    e.preventDefault();
+    const line = v.slice(lineStart, s);
+    let indent = line.match(/^ */)[0];
+    const trimmed = line.replace(/#.*$/, "").trimEnd();
+    if (trimmed.endsWith(":")) indent += "    ";
+    else if (/^\s*(return|pass|break|continue|raise)\b/.test(line)) indent = indent.slice(4);
+    insert("\n" + indent);
+    return;
+  }
+  if (e.key === "Backspace" && s === en && s > lineStart) {
+    const before = v.slice(lineStart, s);
+    if (/^ +$/.test(before)) {
+      e.preventDefault();
+      const n = before.length % 4 === 0 ? 4 : before.length % 4;
+      ta.setSelectionRange(s - n, s);
+      insert("");
+    }
+  }
+});
+
+/* ---------------- state + rendering ---------------- */
+let cur = PROBLEMS[0], consoleTab = "cases", selectedCase = 0, lastResult = null, filter = "All", busy = false;
+
+function statusOf(id) { return store.status[id] || null; }
+function solvedCount() { return PROBLEMS.filter(p => statusOf(p.id) === "solved").length; }
+function renderProgress() {
+  const n = solvedCount();
+  document.getElementById("progText").textContent = `${n}/${PROBLEMS.length} solved`;
+  document.getElementById("progBar").style.width = (100 * n / PROBLEMS.length) + "%";
+}
+function index(p) { return PROBLEMS.indexOf(p) + 1; }
+
+let descTab = "desc", showSol = false;
+function renderDesc() {
+  const p = cur, el = document.getElementById("desc");
+  document.getElementById("tabDesc").setAttribute("aria-selected", descTab === "desc");
+  document.getElementById("tabSol").setAttribute("aria-selected", descTab === "sol");
+  const solved = statusOf(p.id) === "solved";
+  const chips = `<div class="chips">
+      <span class="chip d-${p.diff}">${p.diff}</span>
+      <span class="chip">${p.topic}</span>
+      ${solved ? '<span class="chip solved">✓ Solved</span>' : statusOf(p.id) === "tried" ? '<span class="chip">Attempted</span>' : ""}
+    </div>`;
+  if (descTab === "sol") {
+    el.innerHTML = `<h1>${index(p)}. ${p.title}</h1>${chips}
+      <p>Reference solution, checked against every test case. Try it yourself first: you won't have this on Wednesday.</p>
+      ${showSol ? `<pre class="example solution-code">${highlight(p.solution).replace(/\n $/, "")}</pre>
+        <p style="margin-top:12px"><button class="btn" id="loadSol">Copy into editor</button></p>`
+        : `<button class="btn reveal" id="revealSol">Show solution</button>`}`;
+    const r = document.getElementById("revealSol"); if (r) r.onclick = () => { showSol = true; renderDesc(); };
+    const l = document.getElementById("loadSol"); if (l) l.onclick = () => { ta.value = p.solution; onEdit(); };
+    return;
+  }
+  const rule = p.recursive
+    ? `<div class="rule"><b>Must be recursive.</b> Staff on Ed: a working solution without recursion gets no credit on CBA3. The judge rejects <code>for</code>, <code>while</code> and comprehensions, and needs a function that calls itself.</div>`
+    : `<div class="rule"><b>Class problem.</b> Write the method body only. Use <code>self.</code> to reach attributes and other methods.</div>`;
+  const visible = p.tests.filter(t => !t[2]).length, hidden = p.tests.length - visible;
+  el.innerHTML = `<h1>${index(p)}. ${p.title}</h1>${chips}${rule}${p.desc}
+    <h3>Example</h3><pre class="example">${highlight(p.example).replace(/\n $/, "")}</pre>
+    <h3>Judging</h3><p class="hint">Run checks ${visible} visible case${visible === 1 ? "" : "s"}. Submit checks all ${p.tests.length} (${hidden} hidden).</p>`;
+}
+
+function visibleTests() { return cur.tests.filter(t => !t[2]); }
+function renderConsole() {
+  document.getElementById("tabCases").setAttribute("aria-selected", consoleTab === "cases");
+  document.getElementById("tabResult").setAttribute("aria-selected", consoleTab === "result");
+  const el = document.getElementById("console");
+  const meta = document.getElementById("consoleMeta");
+  meta.textContent = "";
+  if (consoleTab === "cases") {
+    const tests = visibleTests();
+    if (selectedCase >= tests.length) selectedCase = 0;
+    el.innerHTML = `<div class="cases">${tests.map((t, i) => `<button class="case" data-i="${i}" aria-selected="${i === selectedCase}">Case ${i + 1}</button>`).join("")}</div>
+      <div class="field"><label>Call</label><pre>${esc(tests[selectedCase][0])}</pre></div>
+      <div class="field"><label>Expected</label><pre>${esc(tests[selectedCase][1])}</pre></div>`;
+    el.querySelectorAll(".case").forEach(b => b.onclick = () => { selectedCase = +b.dataset.i; renderConsole(); });
+    return;
+  }
+  const r = lastResult;
+  if (!r) { el.innerHTML = `<p class="empty">Press <b>Run</b> (<kbd>⌘/Ctrl</kbd> + <kbd>'</kbd>) to try the visible cases, or <b>Submit</b> (<kbd>⌘/Ctrl</kbd> + <kbd>Enter</kbd>) to judge every case.</p>`; return; }
+  if (r.running) { el.innerHTML = `<p class="empty"><span class="spin"></span>&nbsp; ${r.mode === "submit" ? "Judging" : "Running"}…</p>`; return; }
+  if (r.ms != null) meta.textContent = `${Math.round(r.ms)} ms`;
+  const head = (cls, text, sub) => `<div class="verdict ${cls}">${text}${sub ? `<small>${sub}</small>` : ""}</div>`;
+  if (r.kind === "notrec") { el.innerHTML = head("bad", "Not Recursive") + `<div class="errbox">${esc(r.msg)}</div>`; return; }
+  if (r.kind === "tle") { el.innerHTML = head("bad", "Time Limit Exceeded") + `<div class="errbox">Your code ran longer than ${TIME_LIMIT / 1000} s. Check that every recursive call moves toward the base case and every loop ends.</div>`; return; }
+  if (r.kind === "internal") { el.innerHTML = head("bad", "Judge Error") + `<div class="errbox">${esc(r.err)}</div>`; return; }
+  if (r.kind === "compile") {
+    el.innerHTML = head("bad", r.err.startsWith("SyntaxError") ? "Syntax Error" : "Runtime Error", r.line ? `line ${r.line}` : "") +
+      `<div class="errbox">${esc(r.err)}</div>` + (r.stdout ? `<div class="field"><label>Stdout</label><pre>${esc(r.stdout)}</pre></div>` : "");
+    return;
+  }
+  const rows = r.rows, tests = r.tests;
+  const passed = rows.filter(x => x[0]).length;
+  if (r.mode === "submit") {
+    const total = tests.length;
+    if (passed === total) {
+      el.innerHTML = head("ok", "Accepted", `${passed} / ${total} testcases passed`) +
+        `<div class="okbox">All cases pass, hidden ones included.${cur.recursive ? " Your solution is recursive and loop-free, so it would count on CBA3." : ""}</div>` + cmpTable(rows, tests);
+      return;
+    }
+    const fi = rows.findIndex(x => !x[0]);
+    const f = rows[fi], t = tests[fi];
+    const kind = f[3] ? "Runtime Error" : "Wrong Answer";
+    el.innerHTML = head("bad", kind, `${rows.filter(x => x[0]).length} / ${total} testcases passed`) +
+      (f[3] ? `<div class="errbox">${esc(f[3])}${f[5] ? `\n  (line ${f[5]})` : ""}</div>` : "") +
+      `<div class="field"><label>Failing case${t[2] ? " (hidden)" : ""}</label><pre>${esc(t[0])}</pre></div>` +
+      (f[3] ? "" : `<div class="field"><label>Output</label><pre class="bad">${esc(f[1])}</pre></div>`) +
+      `<div class="field"><label>Expected</label><pre>${esc(f[2])}</pre></div>` +
+      (f[4] ? `<div class="field"><label>Stdout</label><pre>${esc(f[4])}</pre></div>` : "") +
+      cmpTable(rows, tests);
+    return;
+  }
+  const allOk = passed === rows.length && rows.length === tests.length;
+  const errRow = rows.find(x => x[3]);
+  const title = allOk ? "Accepted" : errRow ? "Runtime Error" : "Wrong Answer";
+  if (selectedCase >= tests.length) selectedCase = 0;
+  const sel = rows[selectedCase], st = tests[selectedCase];
+  el.innerHTML = head(allOk ? "ok" : "bad", title, `${passed} / ${tests.length} visible cases`) +
+    `<div class="cases">${tests.map((t, i) => {
+      const row = rows[i]; const cls = row ? (row[0] ? "ok" : "bad") : "";
+      return `<button class="case" data-i="${i}" aria-selected="${i === selectedCase}"><span class="pip ${cls}"></span>Case ${i + 1}</button>`;
+    }).join("")}</div>` +
+    (sel ? `<div class="field"><label>Call</label><pre>${esc(st[0])}</pre></div>` +
+      (sel[3] ? `<div class="errbox">${esc(sel[3])}${sel[5] ? `\n  (line ${sel[5]})` : ""}</div>` : `<div class="field"><label>Output</label><pre class="${sel[0] ? "" : "bad"}">${esc(sel[1])}</pre></div>`) +
+      `<div class="field"><label>Expected</label><pre>${esc(sel[2])}</pre></div>` +
+      (sel[4] ? `<div class="field"><label>Stdout</label><pre>${esc(sel[4])}</pre></div>` : "")
+      : `<p class="empty">Not run: an earlier case raised an error.</p>`) +
+    (allOk ? `<p class="empty">Visible cases pass. Submit to check the hidden ones.</p>` : "") + cmpTable(rows, tests);
+  el.querySelectorAll(".case").forEach(b => b.onclick = () => { selectedCase = +b.dataset.i; renderConsole(); });
+}
+
+function cmpTable(rows, tests) {
+  const body = tests.map((t, i) => {
+    const r = rows[i];
+    if (!r) return `<tr class="skip"><td class="n">${i + 1}${t[2] ? " · hidden" : ""}</td><td>${esc(t[0])}</td><td class="out">not run</td><td>${esc(t[1])}</td><td class="mk">–</td></tr>`;
+    const out = r[3] ? r[3] : r[1];
+    return `<tr class="${r[0] ? "ok" : "bad"}"><td class="n">${i + 1}${t[2] ? " · hidden" : ""}</td><td>${esc(t[0])}</td><td class="out">${esc(out)}</td><td>${esc(r[2] != null ? r[2] : t[1])}</td><td class="mk">${r[0] ? "✓" : "✗"}</td></tr>`;
+  }).join("");
+  return `<p class="cmptitle">Expected vs. actual, every case</p><div class="cmpwrap"><table class="cmp"><thead><tr><th>#</th><th>Call</th><th>Your output</th><th>Expected</th><th></th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+function renderList() {
+  const el = document.getElementById("plist");
+  document.querySelectorAll(".filter").forEach(b => b.setAttribute("aria-pressed", b.dataset.f === filter));
+  let html = "", lastTopic = null;
+  PROBLEMS.forEach((p, i) => {
+    if (filter === "Classes" && p.topic !== "Classes") return;
+    if (filter === "Recursion" && p.topic !== "Recursion") return;
+    if (filter === "Unsolved" && statusOf(p.id) === "solved") return;
+    if (p.topic !== lastTopic) { html += `<div class="sec">${p.topic === "Classes" ? "Classes & objects" : "Recursion"}</div>`; lastTopic = p.topic; }
+    const s = statusOf(p.id);
+    const icon = s === "solved" ? `<span class="st" title="Solved"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m3 8.5 3.2 3L13 4.5"/></svg></span>`
+      : s === "tried" ? `<span class="st tried" title="Attempted"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="5.5"/></svg></span>` : `<span class="st"></span>`;
+    html += `<button class="prow" data-id="${p.id}" aria-current="${p === cur}">${icon}<span class="t">${i + 1}. ${p.title}<small>${p.fn}</small></span><span class="d d-${p.diff}">${p.diff}</span></button>`;
+  });
+  el.innerHTML = html || `<p class="empty" style="padding:10px">Everything here is solved.</p>`;
+  el.querySelectorAll(".prow").forEach(b => b.onclick = () => { select(b.dataset.id); closeList(); });
+}
+
+function select(id, fromHash) {
+  const p = PROBLEMS.find(x => x.id === id) || PROBLEMS[0];
+  cur = p; store.current = p.id; save();
+  ta.value = store.code[p.id] != null ? store.code[p.id] : p.starter;
+  ta.scrollTop = 0; ta.scrollLeft = 0;
+  errLine = null; lastResult = null; consoleTab = "cases"; selectedCase = 0; descTab = "desc"; showSol = false;
+  renderEditor(); renderDesc(); renderConsole(); renderList();
+  if (!fromHash && location.hash !== "#" + p.id) { try { history.replaceState(null, "", "#" + p.id); } catch (e) { location.hash = p.id; } }
+}
+
+/* ---------------- judging ---------------- */
+function buildSource(user, setup, tests, stop) {
+  const h = document.getElementById("harness").textContent;
+  return `__USER = ${JSON.stringify(user)}\n__SETUP = ${JSON.stringify(setup)}\n__TESTS = ${JSON.stringify(tests.map(t => [t[0], t[1]]))}\n__STOP = ${stop ? "True" : "False"}\n` + h;
+}
+async function judge(mode) {
+  if (busy) return;
+  const p = cur, src = ta.value;
+  const tests = mode === "submit" ? p.tests : visibleTests();
+  consoleTab = "result"; selectedCase = 0;
+  if (p.recursive) {
+    const loop = loopCheck(stripPy(src));
+    if (!loop.ok) {
+      lastResult = { kind: "notrec", msg: loop.msg, mode };
+      errLine = loop.line; renderEditor();
+      if (mode === "submit" && statusOf(p.id) !== "solved") { store.status[p.id] = "tried"; save(); renderList(); renderDesc(); }
+      renderConsole();
+      return;
+    }
+  }
+  busy = true; setButtons();
+  lastResult = { running: true, mode }; renderConsole();
+  const res = await runPython(buildSource(src, p.setup, tests, mode === "submit"));
+  busy = false; setButtons();
+  if (p !== cur) {
+    if (mode === "submit") {
+      let ok = false;
+      try { const d = res.ok && JSON.parse(res.res); ok = d && d.phase === "ok" && d.rows.length === tests.length && d.rows.every(x => x[0]) && (!p.recursive || recursionCheck(src).ok); } catch (e) {}
+      store.status[p.id] = ok ? "solved" : (statusOf(p.id) === "solved" ? "solved" : "tried");
+      save(); renderProgress(); renderList();
+    }
+    return;
+  }
+  consoleTab = "result";
+  if (res.tle) lastResult = { kind: "tle", mode };
+  else if (!res.ok) lastResult = { kind: "internal", err: res.err, mode };
+  else {
+    let data;
+    try { data = JSON.parse(res.res); } catch (e) { data = null; }
+    if (!data) lastResult = { kind: "internal", err: "Could not read the judge output.", mode };
+    else if (data.phase === "compile") { lastResult = { kind: "compile", err: data.err, line: data.line, stdout: data.stdout, mode, ms: res.ms }; errLine = data.line; renderEditor(); }
+    else if (p.recursive && !recursionCheck(src).ok) {
+      const chk = recursionCheck(src);
+      lastResult = { kind: "notrec", msg: chk.msg, mode };
+      errLine = chk.line || null; renderEditor();
+    }
+    else {
+      lastResult = { kind: "rows", rows: data.rows, tests, mode, ms: res.ms };
+      const bad = data.rows.find(x => x[5]); if (bad) { errLine = bad[5]; renderEditor(); }
+    }
+  }
+  if (mode === "submit") {
+    const accepted = lastResult.kind === "rows" && lastResult.rows.length === tests.length && lastResult.rows.every(x => x[0]);
+    if (accepted) store.status[p.id] = "solved";
+    else if (statusOf(p.id) !== "solved") store.status[p.id] = "tried";
+    save(); renderProgress(); renderList(); renderDesc();
+  }
+  renderConsole();
+}
+const run = () => judge("run"), submit = () => judge("submit");
+function setButtons() {
+  const r = document.getElementById("runBtn"), s = document.getElementById("submitBtn");
+  r.disabled = s.disabled = busy;
+}
+
+/* ---------------- wiring ---------------- */
+document.getElementById("runBtn").onclick = run;
+document.getElementById("submitBtn").onclick = submit;
+document.getElementById("resetBtn").onclick = () => { ta.setSelectionRange(0, ta.value.length); insert(cur.starter); };
+document.getElementById("tabDesc").onclick = () => { descTab = "desc"; renderDesc(); };
+document.getElementById("tabSol").onclick = () => { descTab = "sol"; renderDesc(); };
+document.getElementById("tabCases").onclick = () => { consoleTab = "cases"; selectedCase = 0; renderConsole(); };
+document.getElementById("tabResult").onclick = () => { consoleTab = "result"; selectedCase = 0; renderConsole(); };
+document.getElementById("prevBtn").onclick = () => select(PROBLEMS[(PROBLEMS.indexOf(cur) - 1 + PROBLEMS.length) % PROBLEMS.length].id);
+document.getElementById("nextBtn").onclick = () => select(PROBLEMS[(PROBLEMS.indexOf(cur) + 1) % PROBLEMS.length].id);
+const drawer = document.getElementById("drawer"), scrim = document.getElementById("scrim");
+function openList() { renderList(); drawer.hidden = false; scrim.hidden = false; const c = drawer.querySelector('[aria-current="true"]'); (c || drawer.querySelector("button")).focus(); }
+function closeList() { drawer.hidden = true; scrim.hidden = true; }
+document.getElementById("openList").onclick = openList;
+document.getElementById("closeList").onclick = closeList;
+scrim.onclick = closeList;
+document.getElementById("filters").onclick = (e) => { const b = e.target.closest(".filter"); if (b) { filter = b.dataset.f; renderList(); } };
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !drawer.hidden) closeList();
+  const mod = e.metaKey || e.ctrlKey;
+  if (e.target !== ta && mod && e.key === "Enter") { e.preventDefault(); submit(); }
+  if (e.target !== ta && mod && e.key === "'") { e.preventDefault(); run(); }
+});
+window.addEventListener("hashchange", () => { const id = location.hash.slice(1); if (id && id !== cur.id) select(id, true); });
+
+renderProgress();
+const startId = (location.hash.slice(1) && PROBLEMS.some(p => p.id === location.hash.slice(1))) ? location.hash.slice(1) : (store.current || PROBLEMS[0].id);
+select(startId);
+spawnWorker();
+</script>
