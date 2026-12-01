@@ -1268,9 +1268,9 @@ merge_sorted([1, 1], [1])              # returns [1, 1, 1]''',
 ''',
         solution='''def merge_sorted(a, b):
     if a == []:
-        return b
+        return b[:]
     if b == []:
-        return a
+        return a[:]
     if a[0] <= b[0]:
         return [a[0]] + merge_sorted(a[1:], b)
     return [b[0]] + merge_sorted(a, b[1:])
