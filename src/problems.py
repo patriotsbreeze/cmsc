@@ -938,3 +938,430 @@ def sublists(lst):
                ("len(sublists([1, 2, 3, 4, 5]))", "32", True)],
     ),
 ]
+
+
+# ------------------------------------------------------------ mock CBAs
+# Written in the style of CBT 1: a short real-world story, one function,
+# test cases listed, difficulty ramping Q1 -> Q3.
+
+MOCK_TEST_NOTE = "<p class=\"hint\">Here are some test cases:</p>"
+
+PROBLEMS += [
+    # ---------------- Mock CBA 1
+    dict(
+        id="m1-rainfall", title="Total Rainfall", topic="Mock CBA", exam="Mock CBA 1", q=1, diff="Easy",
+        recursive=True, fn="total_rainfall",
+        desc="""<p>Your weather station records daily rainfall in millimetres as a list of numbers.
+A reading of <code>-1</code> means the sensor failed that day, and it should be skipped.</p>
+<p>Write a function <code>total_rainfall(readings)</code> that returns the total rainfall of all the valid readings.
+An empty list has a total of <code>0</code>.</p>
+<p>Your solution must be recursive.</p>""",
+        example='''total_rainfall([3, 0, 5, -1, 2])    # returns 10
+total_rainfall([-1, -1])            # returns 0
+total_rainfall([])                  # returns 0''',
+        starter='''def total_rainfall(readings):
+    pass
+''',
+        solution='''def total_rainfall(readings):
+    if readings == []:
+        return 0
+    if readings[0] == -1:
+        return total_rainfall(readings[1:])
+    return readings[0] + total_rainfall(readings[1:])
+''',
+        setup='',
+        tests=[("total_rainfall([3, 0, 5, -1, 2])", "10", False), ("total_rainfall([-1, -1])", "0", False),
+               ("total_rainfall([])", "0", False), ("total_rainfall([12])", "12", True),
+               ("total_rainfall([0.5, -1, 1.5])", "2.0", True), ("total_rainfall([-1, 4, -1, 4])", "8", True)],
+    ),
+    dict(
+        id="m1-low-stock", title="Low Stock Report", topic="Mock CBA", exam="Mock CBA 1", q=2, diff="Easy",
+        recursive=False, fn="low_stock",
+        desc="""<p>Widget Inc. tracks its warehouse with an <code>Inventory</code> class. The attribute
+<code>self.stock</code> is a dictionary that maps an item name to how many of that item are on hand.</p>
+<p>Complete the method <code>low_stock(self, threshold)</code>. It returns a list of the item names whose count
+is <b>strictly less</b> than <code>threshold</code>, sorted alphabetically. If nothing is low, return an empty list.</p>""",
+        example='''inv = Inventory()
+inv.receive("bolts", 40)
+inv.receive("nuts", 5)
+inv.receive("gears", 12)
+inv.receive("nuts", 3)        # nuts is now 8
+
+inv.low_stock(10)    # returns ['nuts']
+inv.low_stock(20)    # returns ['gears', 'nuts']
+inv.low_stock(8)     # returns []''',
+        starter='''class Inventory:
+    def __init__(self):
+        self.stock = {}     # item name -> count on hand
+
+    def receive(self, item, count):
+        self.stock[item] = self.stock.get(item, 0) + count
+
+    def low_stock(self, threshold):
+        pass
+''',
+        solution='''class Inventory:
+    def __init__(self):
+        self.stock = {}     # item name -> count on hand
+
+    def receive(self, item, count):
+        self.stock[item] = self.stock.get(item, 0) + count
+
+    def low_stock(self, threshold):
+        low = []
+        for item in self.stock:
+            if self.stock[item] < threshold:
+                low.append(item)
+        return sorted(low)
+''',
+        setup='''
+def report(threshold):
+    inv = Inventory()
+    inv.receive("bolts", 40)
+    inv.receive("nuts", 5)
+    inv.receive("gears", 12)
+    inv.receive("nuts", 3)
+    return inv.low_stock(threshold)
+''',
+        tests=[("report(10)", "['nuts']", False), ("report(20)", "['gears', 'nuts']", False),
+               ("report(8)", "[]", False), ("report(100)", "['bolts', 'gears', 'nuts']", True),
+               ("Inventory().low_stock(5)", "[]", True), ("report(41)", "['bolts', 'gears', 'nuts']", True)],
+    ),
+    dict(
+        id="m1-longest-word", title="Longest Word", topic="Mock CBA", exam="Mock CBA 1", q=3, diff="Medium",
+        recursive=True, fn="longest_word",
+        desc="""<p>A word game needs to find the longest word a player typed.</p>
+<p>Write a function <code>longest_word(words)</code> that takes a <b>non-empty</b> list of strings and returns
+the longest one. If several words tie for longest, return the one that appears <b>first</b>.</p>
+<p>Your solution must be recursive. Do not use <code>max</code>.</p>""",
+        example='''longest_word(["ox", "zebra", "cat"])      # returns 'zebra'
+longest_word(["ab", "cd"])                # returns 'ab'
+longest_word(["a", "bbb", "ccc", "dd"])   # returns 'bbb' ''',
+        starter='''def longest_word(words):
+    pass
+''',
+        solution='''def longest_word(words):
+    if len(words) == 1:
+        return words[0]
+    rest = longest_word(words[1:])
+    if len(words[0]) >= len(rest):
+        return words[0]
+    return rest
+''',
+        setup='',
+        tests=[('longest_word(["ox", "zebra", "cat"])', "'zebra'", False), ('longest_word(["ab", "cd"])', "'ab'", False),
+               ('longest_word(["a", "bbb", "ccc", "dd"])', "'bbb'", False), ('longest_word(["solo"])', "'solo'", True),
+               ('longest_word(["hi", "a", "hello"])', "'hello'", True), ('longest_word(["", "", ""])', "''", True)],
+    ),
+
+    # ---------------- Mock CBA 2
+    dict(
+        id="m2-launch", title="Launch Countdown", topic="Mock CBA", exam="Mock CBA 2", q=1, diff="Easy",
+        recursive=True, fn="launch",
+        desc="""<p>Mission control reads a countdown before every launch.</p>
+<p>Write a function <code>launch(n)</code> that takes a non-negative integer <code>n</code> and returns a string
+counting down from <code>n</code> to <code>1</code>, separated by single spaces, followed by
+<code>"Liftoff!"</code>. When <code>n</code> is <code>0</code>, return just <code>"Liftoff!"</code>.</p>
+<p>Your solution must be recursive.</p>""",
+        example='''launch(3)    # returns '3 2 1 Liftoff!'
+launch(1)    # returns '1 Liftoff!'
+launch(0)    # returns 'Liftoff!' ''',
+        starter='''def launch(n):
+    pass
+''',
+        solution='''def launch(n):
+    if n == 0:
+        return "Liftoff!"
+    return str(n) + " " + launch(n - 1)
+''',
+        setup='',
+        tests=[("launch(3)", "'3 2 1 Liftoff!'", False), ("launch(1)", "'1 Liftoff!'", False),
+               ("launch(0)", "'Liftoff!'", False),
+               ("launch(10)", "'10 9 8 7 6 5 4 3 2 1 Liftoff!'", True), ("launch(2)", "'2 1 Liftoff!'", True)],
+    ),
+    dict(
+        id="m2-remove-artist", title="Remove an Artist", topic="Mock CBA", exam="Mock CBA 2", q=2, diff="Medium",
+        recursive=False, fn="remove_artist",
+        desc="""<p>A music app stores a <code>Playlist</code> as a list of <code>Song</code> objects in
+<code>self.songs</code>.</p>
+<p>Complete the method <code>remove_artist(self, artist)</code>. It removes <b>every</b> song by
+<code>artist</code> from <code>self.songs</code> (the playlist itself changes), keeps the other songs in their
+original order, and returns how many songs were removed. Artist names match exactly (case matters).</p>
+<p class="hint">Careful: removing items from a list while looping over that same list skips elements.</p>""",
+        example='''p = Playlist([Song("Hey Jude", "Beatles"), Song("Yesterday", "Beatles"),
+              Song("Halo", "Beyonce"), Song("Help!", "Beatles")])
+p.remove_artist("Beatles")          # returns 3
+[s.title for s in p.songs]          # ['Halo']
+p.remove_artist("Adele")            # returns 0''',
+        starter='''class Song:
+    def __init__(self, title, artist):
+        self.title = title
+        self.artist = artist
+
+
+class Playlist:
+    def __init__(self, songs):
+        self.songs = songs      # list of Song objects
+
+    def remove_artist(self, artist):
+        pass
+''',
+        solution='''class Song:
+    def __init__(self, title, artist):
+        self.title = title
+        self.artist = artist
+
+
+class Playlist:
+    def __init__(self, songs):
+        self.songs = songs      # list of Song objects
+
+    def remove_artist(self, artist):
+        kept = []
+        for song in self.songs:
+            if song.artist != artist:
+                kept.append(song)
+        removed = len(self.songs) - len(kept)
+        self.songs = kept
+        return removed
+''',
+        setup='''
+def pl(artist):
+    p = Playlist([Song("Hey Jude", "Beatles"), Song("Yesterday", "Beatles"),
+                  Song("Halo", "Beyonce"), Song("Help!", "Beatles")])
+    n = p.remove_artist(artist)
+    return (n, [s.title for s in p.songs])
+''',
+        tests=[('pl("Beatles")', "(3, ['Halo'])", False), ('pl("Adele")', "(0, ['Hey Jude', 'Yesterday', 'Halo', 'Help!'])", False),
+               ('pl("Beyonce")', "(1, ['Hey Jude', 'Yesterday', 'Help!'])", True),
+               ('pl("beatles")', "(0, ['Hey Jude', 'Yesterday', 'Halo', 'Help!'])", True),
+               ('(lambda p: (p.remove_artist("X"), p.songs))(Playlist([]))', "(0, [])", True)],
+    ),
+    dict(
+        id="m2-squash", title="Sticky Keyboard", topic="Mock CBA", exam="Mock CBA 2", q=3, diff="Medium",
+        recursive=True, fn="squash",
+        desc="""<p>A faulty keyboard sometimes repeats a key several times in a row.</p>
+<p>Write a function <code>squash(s)</code> that returns <code>s</code> with every run of the same character
+next to itself shortened to a single character. Characters that repeat but are not next to each other stay.</p>
+<p>Your solution must be recursive.</p>""",
+        example='''squash("aaabccd")    # returns 'abcd'
+squash("aabbaa")     # returns 'aba'
+squash("")           # returns '' ''',
+        starter='''def squash(s):
+    pass
+''',
+        solution='''def squash(s):
+    if len(s) <= 1:
+        return s
+    if s[0] == s[1]:
+        return squash(s[1:])
+    return s[0] + squash(s[1:])
+''',
+        setup='',
+        tests=[('squash("aaabccd")', "'abcd'", False), ('squash("aabbaa")', "'aba'", False), ('squash("")', "''", False),
+               ('squash("abc")', "'abc'", True), ('squash("x")', "'x'", True), ('squash("zzzz")', "'z'", True),
+               ('squash("hello  world")', "'helo world'", True)],
+    ),
+
+    # ---------------- Mock CBA 3
+    dict(
+        id="m3-num-digits", title="Counting Digits", topic="Mock CBA", exam="Mock CBA 3", q=1, diff="Easy",
+        recursive=True, fn="num_digits",
+        desc="""<p>A form needs to check how long an ID number is.</p>
+<p>Write a function <code>num_digits(n)</code> that takes a non-negative integer and returns how many digits
+it has. <code>0</code> has one digit. Do not convert <code>n</code> to a string; use <code>//</code>.</p>
+<p>Your solution must be recursive.</p>""",
+        example='''num_digits(12345)    # returns 5
+num_digits(7)        # returns 1
+num_digits(0)        # returns 1''',
+        starter='''def num_digits(n):
+    pass
+''',
+        solution='''def num_digits(n):
+    if n < 10:
+        return 1
+    return 1 + num_digits(n // 10)
+''',
+        setup='',
+        tests=[("num_digits(12345)", "5", False), ("num_digits(7)", "1", False), ("num_digits(0)", "1", False),
+               ("num_digits(10)", "2", True), ("num_digits(1000000)", "7", True), ("num_digits(99)", "2", True)],
+    ),
+    dict(
+        id="m3-by-year", title="Roster By Year", topic="Mock CBA", exam="Mock CBA 3", q=2, diff="Medium",
+        recursive=False, fn="by_year",
+        desc="""<p>A <code>Course</code> keeps its roster as a list of <code>Student</code> objects in
+<code>self.students</code>. Each student has a <code>name</code> and a <code>year</code> (1 to 4).</p>
+<p>Complete the method <code>by_year(self)</code>. It returns a dictionary that maps each year that appears
+on the roster to a list of the names of students in that year, in roster order. Years with no students are
+not included. An empty course returns <code>{}</code>.</p>""",
+        example='''c = Course("CMSC 14100")
+c.enroll(Student("Ana", 1))
+c.enroll(Student("Ben", 2))
+c.enroll(Student("Cy", 1))
+c.by_year()    # returns {1: ['Ana', 'Cy'], 2: ['Ben']}''',
+        starter='''class Student:
+    def __init__(self, name, year):
+        self.name = name
+        self.year = year
+
+
+class Course:
+    def __init__(self, code):
+        self.code = code
+        self.students = []      # list of Student objects
+
+    def enroll(self, student):
+        self.students.append(student)
+
+    def by_year(self):
+        pass
+''',
+        solution='''class Student:
+    def __init__(self, name, year):
+        self.name = name
+        self.year = year
+
+
+class Course:
+    def __init__(self, code):
+        self.code = code
+        self.students = []      # list of Student objects
+
+    def enroll(self, student):
+        self.students.append(student)
+
+    def by_year(self):
+        result = {}
+        for s in self.students:
+            if s.year not in result:
+                result[s.year] = []
+            result[s.year].append(s.name)
+        return result
+''',
+        setup='''
+def roster(pairs):
+    c = Course("CMSC 14100")
+    for name, year in pairs:
+        c.enroll(Student(name, year))
+    return c.by_year()
+''',
+        tests=[('roster([("Ana", 1), ("Ben", 2), ("Cy", 1)])', "{1: ['Ana', 'Cy'], 2: ['Ben']}", False),
+               ("roster([])", "{}", False),
+               ('roster([("Dee", 4)])', "{4: ['Dee']}", True),
+               ('roster([("Al", 3), ("Bo", 3), ("Cal", 3)])', "{3: ['Al', 'Bo', 'Cal']}", True),
+               ('roster([("Zed", 2), ("Amy", 2), ("Kai", 1)])', "{2: ['Zed', 'Amy'], 1: ['Kai']}", True)],
+    ),
+    dict(
+        id="m3-merge", title="Merge Sorted Lists", topic="Mock CBA", exam="Mock CBA 3", q=3, diff="Medium",
+        recursive=True, fn="merge_sorted",
+        desc="""<p>Two sorted lists of exam scores need to be combined into one sorted list.</p>
+<p>Write a function <code>merge_sorted(a, b)</code> that takes two lists of numbers, each already sorted from
+smallest to largest, and returns a new list with all the numbers from both, sorted from smallest to largest.
+Keep duplicates. Do not use <code>sort</code> or <code>sorted</code>.</p>
+<p>Your solution must be recursive.</p>
+<p class="hint">Compare the first elements of <code>a</code> and <code>b</code>. The smaller one goes first.</p>""",
+        example='''merge_sorted([1, 4, 9], [2, 3, 10])    # returns [1, 2, 3, 4, 9, 10]
+merge_sorted([], [5])                  # returns [5]
+merge_sorted([1, 1], [1])              # returns [1, 1, 1]''',
+        starter='''def merge_sorted(a, b):
+    pass
+''',
+        solution='''def merge_sorted(a, b):
+    if a == []:
+        return b
+    if b == []:
+        return a
+    if a[0] <= b[0]:
+        return [a[0]] + merge_sorted(a[1:], b)
+    return [b[0]] + merge_sorted(a, b[1:])
+''',
+        setup='',
+        tests=[("merge_sorted([1, 4, 9], [2, 3, 10])", "[1, 2, 3, 4, 9, 10]", False),
+               ("merge_sorted([], [5])", "[5]", False), ("merge_sorted([1, 1], [1])", "[1, 1, 1]", False),
+               ("merge_sorted([], [])", "[]", True), ("merge_sorted([7, 8], [])", "[7, 8]", True),
+               ("merge_sorted([5, 6, 7], [1, 2, 3])", "[1, 2, 3, 5, 6, 7]", True),
+               ("merge_sorted([-3, 0, 2], [-5, 2, 9])", "[-5, -3, 0, 2, 2, 9]", True)],
+    ),
+]
+
+PROBLEMS.append(dict(
+    id="m4-busiest-task", title="Busiest Task", topic="Mock CBA", diff="Medium",
+    recursive=False, fn="busiest_task",
+    desc="""<p>A freelancer logs time with a <code>TimeLog</code> class. Each call to <code>log</code> appends a
+<code>(task, minutes)</code> tuple to <code>self.entries</code>, and the same task can be logged many times.</p>
+<p>Complete the method <code>busiest_task(self)</code>. It returns the task with the most <b>total</b> minutes.
+If two tasks tie, return the one that was logged <b>first</b>. If nothing has been logged, return <code>None</code>.</p>""",
+    example='''t = TimeLog()
+t.log("email", 30)
+t.log("coding", 50)
+t.log("email", 25)      # email total: 55
+t.busiest_task()        # returns 'email'
+TimeLog().busiest_task()   # returns None''',
+    starter='''class TimeLog:
+    def __init__(self):
+        self.entries = []       # list of (task, minutes) tuples
+
+    def log(self, task, minutes):
+        self.entries.append((task, minutes))
+
+    def busiest_task(self):
+        pass
+''',
+    solution='''class TimeLog:
+    def __init__(self):
+        self.entries = []       # list of (task, minutes) tuples
+
+    def log(self, task, minutes):
+        self.entries.append((task, minutes))
+
+    def busiest_task(self):
+        totals = {}
+        order = []
+        for task, minutes in self.entries:
+            if task not in totals:
+                totals[task] = 0
+                order.append(task)
+            totals[task] += minutes
+        best = None
+        for task in order:
+            if best is None or totals[task] > totals[best]:
+                best = task
+        return best
+''',
+    setup='''
+def busiest(entries):
+    t = TimeLog()
+    for task, minutes in entries:
+        t.log(task, minutes)
+    return t.busiest_task()
+''',
+    tests=[('busiest([("email", 30), ("coding", 50), ("email", 25)])', "'email'", False),
+           ("busiest([])", "None", False),
+           ('busiest([("a", 10), ("b", 10)])', "'a'", True),
+           ('busiest([("b", 5), ("a", 20), ("b", 15)])', "'b'", True),
+           ('busiest([("x", 1), ("y", 2), ("x", 2)])', "'x'", True),
+           ('busiest([("solo", 0)])', "'solo'", True)],
+))
+
+# Each mock = 2 questions (class + recursion), 45 minutes, like the real CBA.
+MOCKS = {
+    "m1-low-stock": ("Mock CBA 1", 1), "m1-rainfall": ("Mock CBA 1", 2),
+    "m3-by-year": ("Mock CBA 2", 1), "m1-longest-word": ("Mock CBA 2", 2),
+    "m2-remove-artist": ("Mock CBA 3", 1), "m2-squash": ("Mock CBA 3", 2),
+    "m4-busiest-task": ("Mock CBA 4", 1), "m3-merge": ("Mock CBA 4", 2),
+}
+_extra = []
+for _p in PROBLEMS:
+    if _p["id"] in MOCKS:
+        _p["exam"], _p["q"] = MOCKS[_p["id"]]
+        _p["topic"] = "Mock CBA"
+    elif _p["topic"] == "Mock CBA":
+        # leftover warm-ups join the regular recursion set
+        _p["topic"] = "Recursion"
+        _p.pop("exam", None); _p.pop("q", None)
+        _extra.append(_p)
+_rest = [p for p in PROBLEMS if p not in _extra]
+_last_rec = max(i for i, p in enumerate(_rest) if p["topic"] == "Recursion")
+_rest[_last_rec + 1:_last_rec + 1] = _extra
+_mock = sorted([p for p in _rest if p["topic"] == "Mock CBA"], key=lambda p: (p["exam"], p["q"]))
+PROBLEMS[:] = [p for p in _rest if p["topic"] != "Mock CBA"] + _mock

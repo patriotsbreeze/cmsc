@@ -96,6 +96,11 @@ code, pre, kbd { font-family: var(--f-code); font-variant-ligatures: none; }
 .pystat { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
 .dot.ready { background: var(--ok); }
+.acct { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); max-width: 260px; min-width: 0; }
+.acct img { width: 20px; height: 20px; border-radius: 50%; flex: none; }
+.acct span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acct.ok span { color: var(--ok); }
+.acct.warn span { color: var(--warn); }
 
 /* ---------- workspace ---------- */
 .work {
@@ -218,11 +223,27 @@ code, pre, kbd { font-family: var(--f-code); font-variant-ligatures: none; }
 .prow .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prow .t small { color: var(--muted); margin-left: 6px; font-size: 11.5px; }
 .prow .d { font-size: 12px; }
+.exam { border: 1px solid var(--line); background: var(--panel-2); border-radius: 10px; padding: 12px 14px; margin: 0 0 16px; display: grid; gap: 10px; }
+.exam .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.exam .name { font-weight: 700; }
+.exam .meta2 { color: var(--muted); font-size: 12.5px; }
+.exam .qs { display: flex; gap: 6px; flex-wrap: wrap; }
+.exam .qbtn { border: 1px solid var(--line); background: var(--panel); border-radius: 7px; padding: 4px 10px; font-size: 12.5px; display: inline-flex; gap: 6px; align-items: center; }
+.exam .qbtn[aria-current="true"] { border-color: var(--fg); }
+.exam .qbtn .ok { color: var(--ok); font-weight: 700; }
+.exam .clock { font-family: var(--f-code); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.exam .clock.low { color: var(--bad); }
+.exam .done { color: var(--ok); font-weight: 600; }
+.exam .over { color: var(--bad); font-weight: 600; }
+.exam .btn { padding: 5px 12px; font-size: 13px; }
+.hdrtimer { font-family: var(--f-code); font-size: 12.5px; font-weight: 700; color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 99px; padding: 3px 10px; font-variant-numeric: tabular-nums; }
+.locked { color: var(--muted); }
 .st { width: 16px; height: 16px; display: inline-grid; place-items: center; color: var(--ok); }
 .st.tried { color: var(--warn); }
 .sec { font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); padding: 12px 10px 6px; }
 
 @media (max-width: 900px) {
+  .acct { max-width: 100%; }
   body { overflow: auto; height: auto; }
   html { height: auto; }
   .work { grid-template-columns: minmax(0, 1fr); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
@@ -259,8 +280,10 @@ code, pre, kbd { font-family: var(--f-code); font-variant-ligatures: none; }
     </button>
   </div>
   <div class="spacer"></div>
+  <button class="hdrtimer" id="hdrTimer" hidden title="Go to the mock test in progress"></button>
   <div class="progress" title="Problems accepted"><span id="progText">0/0 solved</span><span class="bar"><i id="progBar"></i></span></div>
   <span class="pystat"><span class="dot" id="pyDot"></span><span id="pyText">Loading Python…</span></span>
+  <span class="acct" id="acct" title="Your code and solved problems are saved in this browser."><img id="acctAv" alt="" hidden><span id="acctText">Saved in this browser</span></span>
 </header>
 
 <main class="work">
@@ -311,6 +334,7 @@ code, pre, kbd { font-family: var(--f-code); font-variant-ligatures: none; }
     <button class="filter" data-f="All" aria-pressed="true">All</button>
     <button class="filter" data-f="Classes" aria-pressed="false">Classes</button>
     <button class="filter" data-f="Recursion" aria-pressed="false">Recursion</button>
+    <button class="filter" data-f="Mock CBA" aria-pressed="false">Mock CBA</button>
     <button class="filter" data-f="Unsolved" aria-pressed="false">Unsolved</button>
   </div>
   <div class="plist" id="plist"></div>
@@ -407,7 +431,89 @@ const TIME_LIMIT = 5000;
 const KEY = "cba3judge:v1";
 let store = { code: {}, status: {}, current: null };
 try { const raw = localStorage.getItem(KEY); if (raw) store = Object.assign(store, JSON.parse(raw)); } catch (e) {}
-function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} scheduleCloud(); }
+
+/* ---------------- account sync (Claude sign-in + db) ---------------- */
+// Each signed-in person gets one private document: data/users/<id>/progress.
+const cloud = { ref: null, timer: null, last: null, chain: Promise.resolve(), name: "" };
+function setAcct(text, cls, title) {
+  const el = document.getElementById("acct");
+  document.getElementById("acctText").textContent = text;
+  el.className = "acct" + (cls ? " " + cls : "");
+  if (title) el.title = title;
+}
+function cloudBody() { return { status: store.status, code: store.code, current: store.current, exams: store.exams }; }
+function scheduleCloud(now) {
+  if (!cloud.ref) return;
+  clearTimeout(cloud.timer);
+  cloud.timer = setTimeout(flushCloud, now ? 0 : 1500);
+}
+function flushCloud() {
+  if (!cloud.ref) return;
+  const json = JSON.stringify(cloudBody());
+  if (json === cloud.last) return;
+  setAcct("Saving…", "", "Saving your progress to your Claude account.");
+  cloud.chain = cloud.chain.then(async () => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        await cloud.ref.set(JSON.parse(json));
+        cloud.last = json;
+        setAcct("Saved to " + (cloud.name || "your account"), "ok", "Progress syncs to your Claude account on every device.");
+        return;
+      } catch (e) {
+        const code = e && e.code;
+        if (code === "unavailable" && attempt === 0) { await new Promise(r => setTimeout(r, 800 + Math.random() * 800)); continue; }
+        if (code === "invalid_argument" || code === "not_granted" || code === "revoked") {
+          cloud.ref = null;
+          setAcct("Saved in this browser only", "warn", "Your access to this page doesn't allow saving to an account. Ask the owner for \"can use\" (Contributor) access.");
+        } else if (code === "quota_exceeded") {
+          setAcct("Account storage full", "warn", "The page's database is full, so progress is only saved in this browser.");
+        } else {
+          setAcct("Not synced yet", "warn", "Couldn't reach your account. Progress is still saved in this browser and will sync on the next change.");
+        }
+        return;
+      }
+    }
+  });
+}
+async function initCloud() {
+  if (!window.claude || typeof window.claude.use !== "function") return;
+  setAcct("Connecting…", "");
+  const [db, user] = await Promise.all([window.claude.use("db"), window.claude.use("user")]);
+  const me = user ? await user.me() : null;
+  if (!db || !me || !me.id) {
+    setAcct("Saved in this browser only", "warn", "Sign in to Claude to save progress to your account.");
+    return;
+  }
+  cloud.name = me.name || "";
+  const av = document.getElementById("acctAv");
+  av.src = me.avatarUrl; av.hidden = false;
+  const ref = db.doc("data/users/" + me.id + "/progress");
+  setAcct("Loading your progress…", "");
+  const slow = setTimeout(() => setAcct("Can't reach your account yet", "warn", "Progress is saved in this browser for now."), 10000);
+  let remote = null;
+  try { const snap = await ref.get(); remote = snap.exists ? snap.data() : null; }
+  catch (e) { clearTimeout(slow); setAcct("Not synced", "warn", "Couldn't load your saved progress. Progress is saved in this browser."); return; }
+  clearTimeout(slow);
+  cloud.ref = ref;
+  if (remote) {
+    cloud.last = JSON.stringify({ status: remote.status || {}, code: remote.code || {}, current: remote.current || null, exams: remote.exams || {} });
+    const before = store.code[cur.id] != null ? store.code[cur.id] : cur.starter;
+    const status = Object.assign({}, store.status);
+    for (const [id, st] of Object.entries(remote.status || {})) if (st === "solved" || !status[id]) status[id] = st;
+    store.status = status;
+    store.code = Object.assign({}, store.code, remote.code || {});
+    store.exams = Object.assign({}, remote.exams || {}, store.exams || {});
+    if (!location.hash.slice(1) && remote.current && PROBLEMS.some(p => p.id === remote.current)) store.current = remote.current;
+    try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {}
+    renderProgress(); renderList(); renderDesc();
+    if (store.current !== cur.id) select(store.current, true);
+    else if (ta.value === before && store.code[cur.id] != null && store.code[cur.id] !== ta.value) { ta.value = store.code[cur.id]; renderEditor(); }
+  }
+  setAcct("Saved to " + (cloud.name || "your account"), "ok", "Progress syncs to your Claude account on every device.");
+  flushCloud();
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") { clearTimeout(cloud.timer); flushCloud(); } });
 
 /* ---------------- python worker ---------------- */
 const WORKER_SRC = `
@@ -654,6 +760,83 @@ function renderProgress() {
   document.getElementById("progBar").style.width = (100 * n / PROBLEMS.length) + "%";
 }
 function index(p) { return PROBLEMS.indexOf(p) + 1; }
+function label(p) { return p.exam ? `${p.exam} · Q${p.q}: ${p.title}` : `${index(p)}. ${p.title}`; }
+
+/* ---------------- mock CBA mode: 2 questions, 45 minutes ---------------- */
+const EXAM_MS = 45 * 60 * 1000;
+if (!store.exams) store.exams = {};
+function examProblems(name) { return PROBLEMS.filter(p => p.exam === name).sort((a, b) => a.q - b.q); }
+function examState(name) {
+  const e = store.exams[name];
+  if (!e || !e.start) return { phase: "idle" };
+  const ps = examProblems(name);
+  const solved = ps.filter(p => statusOf(p.id) === "solved").length;
+  if (e.finished) return { phase: "done", took: e.finished - e.start, solved, total: ps.length, ended: e.ended };
+  const left = e.start + EXAM_MS - Date.now();
+  if (left <= 0) return { phase: "timeup", solved, total: ps.length };
+  return { phase: "running", left, elapsed: Date.now() - e.start, solved, total: ps.length };
+}
+function runningExam() { return Object.keys(store.exams).find(n => examState(n).phase === "running") || null; }
+function fmt(ms) { const t = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; }
+function startExam(name) {
+  const ps = examProblems(name);
+  ps.forEach(p => { delete store.status[p.id]; delete store.code[p.id]; });
+  store.exams[name] = { start: Date.now() };
+  save();
+  select(ps[0].id);
+  renderProgress();
+}
+function finishExam(name, ended) {
+  const e = store.exams[name];
+  if (!e || e.finished) return;
+  e.finished = Math.min(Date.now(), e.start + EXAM_MS);
+  e.ended = !!ended;
+  save();
+}
+function resetExam(name) {
+  examProblems(name).forEach(p => { delete store.status[p.id]; delete store.code[p.id]; });
+  delete store.exams[name];
+  save();
+  select(cur.id);
+  renderProgress();
+}
+function examBar(p) {
+  const name = p.exam, st = examState(name), ps = examProblems(name);
+  const qs = ps.map(q => `<button class="qbtn" data-go="${q.id}" aria-current="${q === p}">Q${q.q} · ${esc(q.title)}${statusOf(q.id) === "solved" ? ' <span class="ok">✓</span>' : ""}</button>`).join("");
+  let right = "";
+  if (st.phase === "idle") right = `<span class="meta2">Not started. Starting resets your code for both questions.</span><button class="btn primary" id="examStart">Start 45:00 timer</button>`;
+  else if (st.phase === "running") right = `<span class="clock${st.left < 5 * 60000 ? " low" : ""}" id="examClock">${fmt(st.left)}</span><span class="meta2" id="examElapsed">left · ${fmt(st.elapsed)} used · ${st.solved}/${st.total} accepted</span><button class="btn" id="examEnd">End test</button>`;
+  else if (st.phase === "done") right = (st.solved === st.total
+      ? `<span class="done">Both accepted in ${fmt(st.took)}</span><span class="meta2">of 45:00</span>`
+      : `<span class="over">${st.solved}/${st.total} accepted</span><span class="meta2">ended at ${fmt(st.took)}</span>`) + `<button class="btn" id="examReset">Retake</button>`;
+  else right = `<span class="over">Time's up: ${st.solved}/${st.total} accepted</span><button class="btn" id="examReset">Retake</button>`;
+  return `<div class="exam"><div class="row"><span class="name">${name}</span><span class="meta2">2 questions · 45 minutes · solutions locked while the timer runs</span></div>
+    <div class="qs">${qs}</div><div class="row">${right}</div></div>`;
+}
+function wireExamBar() {
+  document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => select(b.dataset.go));
+  const s1 = document.getElementById("examStart"); if (s1) s1.onclick = () => startExam(cur.exam);
+  const s2 = document.getElementById("examEnd"); if (s2) s2.onclick = () => { finishExam(cur.exam, true); renderDesc(); renderHdrTimer(); };
+  const s3 = document.getElementById("examReset"); if (s3) s3.onclick = () => resetExam(cur.exam);
+}
+function renderHdrTimer() {
+  const b = document.getElementById("hdrTimer"), name = runningExam();
+  if (!name) { b.hidden = true; return; }
+  b.hidden = false; b.textContent = `${name} · ${fmt(examState(name).left)}`;
+  b.onclick = () => { const st = examProblems(name).find(q => statusOf(q.id) !== "solved") || examProblems(name)[0]; select(st.id); };
+}
+let lastPhase = {};
+setInterval(() => {
+  renderHdrTimer();
+  if (cur.exam) {
+    const st = examState(cur.exam);
+    if (lastPhase[cur.exam] && lastPhase[cur.exam] !== st.phase) renderDesc();
+    lastPhase[cur.exam] = st.phase;
+    const c = document.getElementById("examClock"), el = document.getElementById("examElapsed");
+    if (c && st.phase === "running") { c.textContent = fmt(st.left); c.classList.toggle("low", st.left < 5 * 60000); }
+    if (el && st.phase === "running") el.textContent = `left · ${fmt(st.elapsed)} used · ${st.solved}/${st.total} accepted`;
+  }
+}, 1000);
 
 let descTab = "desc", showSol = false;
 function renderDesc() {
@@ -666,23 +849,31 @@ function renderDesc() {
       <span class="chip">${p.topic}</span>
       ${solved ? '<span class="chip solved">✓ Solved</span>' : statusOf(p.id) === "tried" ? '<span class="chip">Attempted</span>' : ""}
     </div>`;
+  const bar = p.exam ? examBar(p) : "";
+  if (descTab === "sol" && p.exam && examState(p.exam).phase === "running") {
+    el.innerHTML = `<h1>${label(p)}</h1>${chips}${bar}<p class="locked">The solution is locked while the timer is running, like the real thing. Finish both questions or end the test to see it.</p>`;
+    wireExamBar();
+    return;
+  }
   if (descTab === "sol") {
-    el.innerHTML = `<h1>${index(p)}. ${p.title}</h1>${chips}
+    el.innerHTML = `<h1>${label(p)}</h1>${chips}${bar}
       <p>Reference solution, checked against every test case. Try it yourself first: you won't have this on Wednesday.</p>
       ${showSol ? `<pre class="example solution-code">${highlight(p.solution).replace(/\n $/, "")}</pre>
         <p style="margin-top:12px"><button class="btn" id="loadSol">Copy into editor</button></p>`
         : `<button class="btn reveal" id="revealSol">Show solution</button>`}`;
     const r = document.getElementById("revealSol"); if (r) r.onclick = () => { showSol = true; renderDesc(); };
     const l = document.getElementById("loadSol"); if (l) l.onclick = () => { ta.value = p.solution; onEdit(); };
+    wireExamBar();
     return;
   }
   const rule = p.recursive
     ? `<div class="rule"><b>Must be recursive.</b> Staff on Ed: a working solution without recursion gets no credit on CBA3. The judge rejects <code>for</code>, <code>while</code> and comprehensions, and needs a function that calls itself.</div>`
     : `<div class="rule"><b>Class problem.</b> Write the method body only. Use <code>self.</code> to reach attributes and other methods.</div>`;
   const visible = p.tests.filter(t => !t[2]).length, hidden = p.tests.length - visible;
-  el.innerHTML = `<h1>${index(p)}. ${p.title}</h1>${chips}${rule}${p.desc}
-    <h3>Example</h3><pre class="example">${highlight(p.example).replace(/\n $/, "")}</pre>
+  el.innerHTML = `<h1>${label(p)}</h1>${chips}${bar}${rule}${p.desc}
+    <h3>${p.exam ? "Test cases" : "Example"}</h3><pre class="example">${highlight(p.example).replace(/\n $/, "")}</pre>
     <h3>Judging</h3><p class="hint">Run checks ${visible} visible case${visible === 1 ? "" : "s"}. Submit checks all ${p.tests.length} (${hidden} hidden).</p>`;
+  wireExamBar();
 }
 
 function visibleTests() { return cur.tests.filter(t => !t[2]); }
@@ -771,12 +962,14 @@ function renderList() {
   PROBLEMS.forEach((p, i) => {
     if (filter === "Classes" && p.topic !== "Classes") return;
     if (filter === "Recursion" && p.topic !== "Recursion") return;
+    if (filter === "Mock CBA" && p.topic !== "Mock CBA") return;
     if (filter === "Unsolved" && statusOf(p.id) === "solved") return;
-    if (p.topic !== lastTopic) { html += `<div class="sec">${p.topic === "Classes" ? "Classes & objects" : "Recursion"}</div>`; lastTopic = p.topic; }
+    const sec = p.exam ? p.exam + " · 2 questions · 45 min" : (p.topic === "Classes" ? "Classes & objects" : "Recursion");
+    if (sec !== lastTopic) { html += `<div class="sec">${sec}</div>`; lastTopic = sec; }
     const s = statusOf(p.id);
     const icon = s === "solved" ? `<span class="st" title="Solved"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m3 8.5 3.2 3L13 4.5"/></svg></span>`
       : s === "tried" ? `<span class="st tried" title="Attempted"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="5.5"/></svg></span>` : `<span class="st"></span>`;
-    html += `<button class="prow" data-id="${p.id}" aria-current="${p === cur}">${icon}<span class="t">${i + 1}. ${p.title}<small>${p.fn}</small></span><span class="d d-${p.diff}">${p.diff}</span></button>`;
+    html += `<button class="prow" data-id="${p.id}" aria-current="${p === cur}">${icon}<span class="t">${p.exam ? "Q" + p.q + ". " : (i + 1) + ". "}${p.title}<small>${p.fn}</small></span><span class="d d-${p.diff}">${p.diff}</span></button>`;
   });
   el.innerHTML = html || `<p class="empty" style="padding:10px">Everything here is solved.</p>`;
   el.querySelectorAll(".prow").forEach(b => b.onclick = () => { select(b.dataset.id); closeList(); });
@@ -847,7 +1040,8 @@ async function judge(mode) {
     const accepted = lastResult.kind === "rows" && lastResult.rows.length === tests.length && lastResult.rows.every(x => x[0]);
     if (accepted) store.status[p.id] = "solved";
     else if (statusOf(p.id) !== "solved") store.status[p.id] = "tried";
-    save(); renderProgress(); renderList(); renderDesc();
+    if (accepted && p.exam && examState(p.exam).phase === "running" && examProblems(p.exam).every(q => statusOf(q.id) === "solved")) finishExam(p.exam, false);
+    save(); scheduleCloud(true); renderProgress(); renderList(); renderDesc(); renderHdrTimer();
   }
   renderConsole();
 }
@@ -886,4 +1080,5 @@ renderProgress();
 const startId = (location.hash.slice(1) && PROBLEMS.some(p => p.id === location.hash.slice(1))) ? location.hash.slice(1) : (store.current || PROBLEMS[0].id);
 select(startId);
 spawnWorker();
+initCloud();
 </script>
