@@ -1365,3 +1365,108 @@ _last_rec = max(i for i, p in enumerate(_rest) if p["topic"] == "Recursion")
 _rest[_last_rec + 1:_last_rec + 1] = _extra
 _mock = sorted([p for p in _rest if p["topic"] == "Mock CBA"], key=lambda p: (p["exam"], p["q"]))
 PROBLEMS[:] = [p for p in _rest if p["topic"] != "Mock CBA"] + _mock
+
+# ---------------- Mock CBA 5: homework-domain questions, like CBT 2 reusing HW5 images
+_HW7 = '''class Duration:
+    def __init__(self, mins, secs):
+        self.mins = mins
+        self.secs = secs
+
+    def in_seconds(self):
+        return self.mins * 60 + self.secs
+
+
+class Song:
+    def __init__(self, title, artist, length):
+        self.title = title
+        self.artist = artist
+        self.length = length    # a Duration
+
+
+class Playlist:
+    def __init__(self, name, songs):
+        self.name = name
+        self.songs = songs      # list of Song objects
+'''
+PROBLEMS += [
+    dict(
+        id="m5-longest-song", title="Longest Song", topic="Mock CBA", exam="Mock CBA 5", q=1, diff="Medium",
+        recursive=False, fn="longest_song",
+        desc="""<p>This uses the <code>Duration</code>, <code>Song</code> and <code>Playlist</code> classes from
+Homework 7 (trimmed down). Each <code>Song</code> has a <code>length</code>, which is a <code>Duration</code>.</p>
+<p>Complete the method <code>Playlist.longest_song(self)</code>. It returns the <b>title</b> of the longest song
+in the playlist. If several songs tie for longest, return the title of the one that appears <b>first</b>.
+If the playlist is empty, return <code>None</code>. Do not modify the playlist.</p>
+<p class="hint">Each test shows <code>(your result, the playlist's titles afterwards)</code> so it can check you didn't change the playlist.</p>""",
+        example='''p = Playlist("road trip", [Song("Intro", "A", Duration(1, 5)),
+                          Song("Epic", "B", Duration(7, 30)),
+                          Song("Outro", "A", Duration(7, 30))])
+p.longest_song()                  # Expected: 'Epic'
+Playlist("empty", []).longest_song()   # Expected: None''',
+        starter=_HW7 + '''
+    def longest_song(self):
+        pass
+''',
+        solution=_HW7 + '''
+    def longest_song(self):
+        best = None
+        for song in self.songs:
+            if best is None or song.length.in_seconds() > best.length.in_seconds():
+                best = song
+        if best is None:
+            return None
+        return best.title
+''',
+        setup='''
+def ls(specs):
+    songs = [Song(t, "X", Duration(m, s)) for t, m, s in specs]
+    p = Playlist("p", songs)
+    r = p.longest_song()
+    return (r, [s.title for s in p.songs])
+''',
+        tests=[('ls([("Intro", 1, 5), ("Epic", 7, 30), ("Outro", 7, 30)])', "('Epic', ['Intro', 'Epic', 'Outro'])", False),
+               ("ls([])", "(None, [])", False),
+               ('ls([("a", 0, 59), ("b", 1, 0)])', "('b', ['a', 'b'])", True),
+               ('ls([("only", 3, 3)])', "('only', ['only'])", True),
+               ('ls([("x", 2, 0), ("y", 1, 61), ("z", 0, 120)])', "('y', ['x', 'y', 'z'])", True)],
+    ),
+    dict(
+        id="m5-bright-pixels", title="Bright Pixels", topic="Mock CBA", exam="Mock CBA 5", q=2, diff="Medium",
+        recursive=True, fn="bright_pixels",
+        desc="""<p>As in Homework 5, a pixel is an <code>(r, g, b)</code> tuple of integers from 0 to 255, and a row
+of an image is a list of pixels.</p>
+<p>Write a function <code>bright_pixels(row, threshold)</code> that returns a list containing the
+pixels of <code>row</code> whose brightness <code>r + g + b</code> is at least <code>threshold</code>,
+in their original order. Do not modify the input row.</p>
+<p class="hint">Each test shows <code>(your result, whether the input row is unchanged)</code>.</p>
+<p>Your solution must be recursive.</p>""",
+        example='''bright_pixels([(255, 255, 255), (0, 0, 0), (100, 100, 100)], 300)
+# Expected: [(255, 255, 255), (100, 100, 100)]
+bright_pixels([(10, 10, 10)], 31)    # Expected: []
+bright_pixels([], 0)                 # Expected: []''',
+        starter='''def bright_pixels(row, threshold):
+    pass
+''',
+        solution='''def bright_pixels(row, threshold):
+    if row == []:
+        return []
+    r, g, b = row[0]
+    rest = bright_pixels(row[1:], threshold)
+    if r + g + b >= threshold:
+        return [row[0]] + rest
+    return rest
+''',
+        setup='''
+def bp(row, t):
+    original = list(row)
+    out = bright_pixels(row, t)
+    return (out, row == original)
+''',
+        tests=[("bp([(255, 255, 255), (0, 0, 0), (100, 100, 100)], 300)", "([(255, 255, 255), (100, 100, 100)], True)", False),
+               ("bp([(10, 10, 10)], 31)", "([], True)", False),
+               ("bp([], 0)", "([], True)", False),
+               ("bp([(10, 10, 10)], 30)", "([(10, 10, 10)], True)", True),
+               ("bp([(0, 0, 0), (1, 0, 0), (0, 0, 2)], 1)", "([(1, 0, 0), (0, 0, 2)], True)", True),
+               ("bp([(200, 0, 0), (0, 200, 0), (0, 0, 200)], 0)", "([(200, 0, 0), (0, 200, 0), (0, 0, 200)], True)", True)],
+    ),
+]
