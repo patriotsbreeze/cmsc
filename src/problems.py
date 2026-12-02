@@ -1470,3 +1470,12 @@ def bp(row, t):
                ("bp([(200, 0, 0), (0, 200, 0), (0, 0, 200)], 0)", "([(200, 0, 0), (0, 200, 0), (0, 0, 200)], True)", True)],
     ),
 ]
+
+# ---------------- extra mock CBAs, one file per mock in new_mocks/
+import pathlib as _pl, runpy as _rp
+for _f in sorted(_pl.Path(__file__).parent.joinpath("new_mocks").glob("mock*.py"), key=lambda f: int("".join(c for c in f.stem if c.isdigit()) or 0)):
+    try:
+        PROBLEMS.extend(_rp.run_path(str(_f))["MOCK"])
+    except Exception as _e:  # a mock still being written; build.py reports it
+        import sys as _sys
+        print(f"WARNING: skipped {_f.name}: {_e!r}", file=_sys.stderr)
