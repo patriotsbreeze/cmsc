@@ -1428,7 +1428,7 @@ def ls(specs):
                ("ls([])", "(None, [])", False),
                ('ls([("a", 0, 59), ("b", 1, 0)])', "('b', ['a', 'b'])", True),
                ('ls([("only", 3, 3)])', "('only', ['only'])", True),
-               ('ls([("x", 2, 0), ("y", 1, 61), ("z", 0, 120)])', "('y', ['x', 'y', 'z'])", True)],
+               ('ls([("x", 1, 59), ("y", 2, 0), ("z", 2, 0)])', "('y', ['x', 'y', 'z'])", True)],
     ),
     dict(
         id="m5-bright-pixels", title="Bright Pixels", topic="Mock CBA", exam="Mock CBA 5", q=2, diff="Medium",
